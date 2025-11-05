@@ -1,3 +1,24 @@
+"""
+Hotel management script with both CLI and Streamlit UI.
+
+Run the Streamlit UI with:
+
+    streamlit run Hotel_management_project.py
+
+Or run the original CLI with:
+
+    python Hotel_management_project.py
+
+If Streamlit is not installed, the file still supports the CLI.
+"""
+
+import os
+try:
+    import streamlit as st
+except Exception:
+    st = None
+
+
 class hotelfarecal:
 
     room_no_count = 0
@@ -47,13 +68,13 @@ class hotelfarecal:
 
         print("We have the following rooms for you:-")
 
-        print("1.  type A---->rs 6000 PN\-")
+        print("1.  type A---->rs 6000 PN\\-")
 
-        print("2.  type B---->rs 5000 PN\-")
+        print("2.  type B---->rs 5000 PN\\-")
 
-        print("3.  type C---->rs 4000 PN\-")
+        print("3.  type C---->rs 4000 PN\\-")
 
-        print("4.  type D---->rs 3000 PN\-")
+        print("4.  type D---->rs 3000 PN\\-")
 
         x = int(input("Enter Your Choice Please->"))
 
@@ -238,6 +259,66 @@ class hotelfarecal:
         print("Additional Service Charges is", self.a)
         print("Your grandtotal bill is:", self.rt + self.a, "\n")
 
+    # Helper methods for GUI / programmatic use (non-interactive)
+    def set_customer_data(self, name, address, cindate, coutdate):
+        self.name = name
+        self.address = address
+        self.cindate = cindate
+        self.coutdate = coutdate
+
+    def set_room_choice(self, x, n):
+        # x: 1-4 room type, n: nights
+        if x == 1:
+            self.s = 6000 * n
+        elif x == 2:
+            self.s = 5000 * n
+        elif x == 3:
+            self.s = 4000 * n
+        elif x == 4:
+            self.s = 3000 * n
+        else:
+            raise ValueError("Invalid room type")
+
+    def add_restaurant_item(self, choice, qty):
+        prices = {1: 20, 2: 10, 3: 90, 4: 110, 5: 150}
+        if choice in prices:
+            self.r += prices[choice] * qty
+        else:
+            raise ValueError("Invalid restaurant choice")
+
+    def add_laundry_item(self, choice, qty):
+        prices = {1: 3, 2: 4, 3: 5, 4: 6, 5: 8}
+        if choice in prices:
+            self.t += prices[choice] * qty
+        else:
+            raise ValueError("Invalid laundry choice")
+
+    def add_game_item(self, choice, hours):
+        prices = {1: 60, 2: 80, 3: 70, 4: 90, 5: 50}
+        if choice in prices:
+            self.p += prices[choice] * hours
+        else:
+            raise ValueError("Invalid game choice")
+
+    def get_bill_text(self):
+        lines = []
+        lines.append("******HOTEL BILL******")
+        lines.append("Customer details:")
+        lines.append(f"Customer name: {self.name}")
+        lines.append(f"Customer address: {self.address}")
+        lines.append(f"Check in date: {self.cindate}")
+        lines.append(f"Check out date: {self.coutdate}")
+        lines.append(f"Room no.: {self.rno}")
+        lines.append(f"Your Room rent is: {self.s}")
+        lines.append(f"Your Food bill is: {self.r}")
+        lines.append(f"Your laundry bill is: {self.t}")
+        lines.append(f"Your Game bill is: {self.p}")
+        subtotal = self.s + self.t + self.p + self.r
+        lines.append(f"Your sub total bill is: {subtotal}")
+        lines.append(f"Additional Service Charges is {self.a}")
+        lines.append(f"Your grandtotal bill is: {subtotal + self.a}")
+        return "\n".join(lines)
+
 
 def main():
 
@@ -297,4 +378,111 @@ def main():
             quit()
 
 
-main()
+def streamlit_app():
+    st.title("ABC Hotel — Booking & Billing")
+
+    # Initialize session state
+    if "inst" not in st.session_state:
+        st.session_state.inst = None
+    if "rooms" not in st.session_state:
+        st.session_state.rooms = []
+
+    st.sidebar.header("Customer info")
+    name = st.sidebar.text_input("Name")
+    address = st.sidebar.text_area("Address")
+    cindate = st.sidebar.text_input("Check-in date")
+    coutdate = st.sidebar.text_input("Check-out date")
+
+    if st.sidebar.button("Create Customer"):
+        inst = hotelfarecal()
+        inst.set_customer_data(name, address, cindate, coutdate)
+        st.session_state.inst = inst
+        st.session_state.rooms.append({"room_no": inst.rno})
+        st.sidebar.success(f"Customer created — Room no: {inst.rno}")
+
+    st.header("Room selection")
+    room_type = st.selectbox("Room type", ["A", "B", "C", "D"])
+    nights = st.number_input("Nights", min_value=1, value=1)
+    if st.button("Calculate Room Rent"):
+        inst = st.session_state.get("inst")
+        if not inst:
+            st.warning("Create a customer first")
+        else:
+            mapping = {"A": 1, "B": 2, "C": 3, "D": 4}
+            inst.set_room_choice(mapping[room_type], int(nights))
+            st.success(f"Room rent calculated: Rs {inst.s}")
+
+    st.header("Restaurant — add items")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        r1 = st.number_input("Water (Rs20)", min_value=0, value=0)
+        r2 = st.number_input("Tea (Rs10)", min_value=0, value=0)
+    with col2:
+        r3 = st.number_input("Breakfast (Rs90)", min_value=0, value=0)
+        r4 = st.number_input("Lunch (Rs110)", min_value=0, value=0)
+    with col3:
+        r5 = st.number_input("Dinner (Rs150)", min_value=0, value=0)
+
+    if st.button("Add Restaurant Items"):
+        inst = st.session_state.get("inst")
+        if not inst:
+            st.warning("Create a customer first")
+        else:
+            for idx, qty in enumerate((r1, r2, r3, r4, r5), start=1):
+                if qty:
+                    inst.add_restaurant_item(idx, int(qty))
+            st.success(f"Added restaurant items. Total food cost: Rs {inst.r}")
+
+    st.header("Laundry — add items")
+    l1 = st.number_input("Shorts (Rs3)", min_value=0, value=0, key="l1")
+    l2 = st.number_input("Trousers (Rs4)", min_value=0, value=0, key="l2")
+    l3 = st.number_input("Shirt (Rs5)", min_value=0, value=0, key="l3")
+    l4 = st.number_input("Jeans (Rs6)", min_value=0, value=0, key="l4")
+    l5 = st.number_input("Girlsuit (Rs8)", min_value=0, value=0, key="l5")
+    if st.button("Add Laundry Items"):
+        inst = st.session_state.get("inst")
+        if not inst:
+            st.warning("Create a customer first")
+        else:
+            for idx, qty in enumerate((l1, l2, l3, l4, l5), start=1):
+                if qty:
+                    inst.add_laundry_item(idx, int(qty))
+            st.success(f"Added laundry items. Total laundry cost: Rs {inst.t}")
+
+    st.header("Games — add hours")
+    g1 = st.number_input("Table tennis (hrs) Rs60/hr", min_value=0, value=0, key="g1")
+    g2 = st.number_input("Bowling (hrs) Rs80/hr", min_value=0, value=0, key="g2")
+    g3 = st.number_input("Snooker (hrs) Rs70/hr", min_value=0, value=0, key="g3")
+    g4 = st.number_input("Video games (hrs) Rs90/hr", min_value=0, value=0, key="g4")
+    g5 = st.number_input("Pool (hrs) Rs50/hr", min_value=0, value=0, key="g5")
+    if st.button("Add Game Hours"):
+        inst = st.session_state.get("inst")
+        if not inst:
+            st.warning("Create a customer first")
+        else:
+            for idx, hrs in enumerate((g1, g2, g3, g4, g5), start=1):
+                if hrs:
+                    inst.add_game_item(idx, int(hrs))
+            st.success(f"Added game hours. Total game cost: Rs {inst.p}")
+
+    st.header("Bill & rooms")
+    if st.button("Show Bill"):
+        inst = st.session_state.get("inst")
+        if not inst:
+            st.warning("Create a customer first")
+        else:
+            st.text_area("Bill", value=inst.get_bill_text(), height=300)
+
+    if st.button("Rooms Booked"):
+        st.write(st.session_state.rooms)
+
+
+if __name__ == "__main__":
+    # If running under Streamlit (streamlit run ...), Streamlit sets
+    # the environment variable STREAMLIT_RUN_MAIN during the main run.
+    if st is not None and os.environ.get("STREAMLIT_RUN_MAIN"):
+        streamlit_app()
+    else:
+        # Run original CLI when invoked with `python` or when Streamlit not available
+        main()
+
